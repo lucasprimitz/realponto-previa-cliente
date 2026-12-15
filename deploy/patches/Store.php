@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace Realponto;
 
 final class Store {
-    private const ASSIGNEES = ['JANAINA', 'HENRIQUE', 'L. FERREIRA', 'NATHAN', 'DANILO', 'V. NEVES', 'MARIA EDUARDA'];
+    private const ASSIGNEES = ['JANAINA', 'HENRIQUE', 'L. FERREIRA', 'NATHAN', 'DANILO', 'V. NEVES', 'MARIA EDUARDA', 'LUCAS PRIMITZ'];
     private const REQUESTS_WITH_ASSIGNMENT = 'SELECT r.*, a.assignee, a.handled_at FROM requests r LEFT JOIN request_assignments a ON a.request_id=r.id';
     public readonly \PDO $db;
     public readonly Activity $activity;
