@@ -17,7 +17,7 @@ export let PRICING = Object.freeze({
   perEmployeeCents: 220,
   bankHoursPercent: 15,
   workScalePercent: 10,
-  secullumPercent: 10,
+  secullumPercent: 0, // Campo mantido por compatibilidade com o catálogo compartilhado.
 });
 
 export let CAMPAIGN = Object.freeze({
@@ -61,14 +61,6 @@ export function withCampaignDiscount(quote, requested = false, now = new Date())
   const totalBeforeDiscountCents = quote.cents;
   const discountCents = discountApplied ? Math.round(totalBeforeDiscountCents * CAMPAIGN.discountPercent / 100) : 0;
   return {...quote, campaignActive, discountApplied, totalBeforeDiscountCents, discountCents, cents:totalBeforeDiscountCents - discountCents};
-}
-
-export function withSecullumSurcharge(quote, requested = false) {
-  const secullum = Boolean(requested);
-  if (quote.status !== 'priced') return {...quote, secullum};
-  const totalBeforeSecullumCents = quote.cents;
-  const secullumSurchargeCents = secullum ? Math.round(totalBeforeSecullumCents * PRICING.secullumPercent / 100) : 0;
-  return {...quote, secullum, totalBeforeSecullumCents, secullumSurchargeCents, cents:totalBeforeSecullumCents + secullumSurchargeCents};
 }
 
 export function getQuote(schedules, employees, bankHours = false, workScale = false) {

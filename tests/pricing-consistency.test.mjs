@@ -11,7 +11,7 @@ import {calculateCustomerQuote} from '../customer-preview/customer-model.mjs';
 
 test('navegador e servidor têm customer-service/pricing.json como origem', async () => assert.equal(await checkPricingSync(), true));
 
-test('uma tabela diferente altera base, adicionais, campanha e pacotes sem editar a fórmula', t => {
+test('tabela antiga altera base, banco, escala, campanha e pacotes, mas não reativa o acréscimo Secullum', t => {
   const original = getPricingCatalog();
   t.after(() => applyPricingCatalog(original));
   const changed = structuredClone(contactPricing());
@@ -19,10 +19,15 @@ test('uma tabela diferente altera base, adicionais, campanha e pacotes sem edita
   changed.campaign = {discountPercent: 25, deadlineISO: '2027-02-01', deadlineLabel: '01/02/2027', timeZone: 'America/Sao_Paulo'};
   changed.schedules = [12, 24]; changed.employees = [30, 60];
   applyPricingCatalog(changed);
-  // 900+12*30+30*2.50=1335; adicionais25%=1668.75;
-  // Secullum12%=1869.00; desconto25%=1401.75.
-  const quote = calculateCustomerQuote({system:'secullum-rh', schedules:12, employees:30, bankHours:true, workScale:true}, new Date('2027-01-01T12:00:00Z'));
-  assert.equal(quote.cents, 140175);
+  // R$ 1.335,00 de base + 20% de banco + 5% de escala. Os 12% legados não se aplicam.
+  for (const system of ['secullum-offline', 'secullum-rh', 'rhid', 'iponto']) {
+    const input = {system, schedules:12, employees:30, bankHours:true, workScale:true};
+    const quote = calculateCustomerQuote(input, new Date('2027-01-01T12:00:00Z'));
+    assert.equal(quote.totalBeforeDiscountCents, 166875);
+    assert.equal(quote.discountCents, 41719);
+    assert.equal(quote.cents, 125156);
+    assert.equal(calculateCustomerQuote(input, new Date('2027-02-02T12:00:00Z')).cents, 166875);
+  }
   assert.equal(calculateCustomerQuote({system:'rhid',schedules:10,employees:20}).status, 'incomplete');
 });
 

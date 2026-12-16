@@ -64,6 +64,26 @@ $expected = $modified['pricing']['baseCents'] + $modified['schedules'][0] * $mod
 pricingCheck($estimate['totalCents'] === $expected, 'O cálculo PHP deve usar o valor alterado no catálogo.');
 pricingCheck($estimate['pricingVersion'] === $changed->snapshot()['version'], 'Servidor e consulta pública devem identificar a mesma versão.');
 pricingCheck($changed->snapshot()['catalog']['pricing']['baseCents'] === $modified['pricing']['baseCents'], 'Consulta pública deve refletir a alteração canônica.');
+
+// Mesmo com a tabela antiga, a escolha do sistema altera apenas o escopo do serviço.
+$legacy = $catalog;
+$legacy['pricing']['secullumPercent'] = 10;
+$legacyPricing = Pricing::fromJson(json_encode($legacy, JSON_THROW_ON_ERROR));
+$legacyDomain = new Domain($legacyPricing->catalog, $legacyPricing->version);
+$sample = $input;
+$sample['configuration']['bankHours'] = $sample['configuration']['workScale'] = true;
+$deadline = new DateTimeImmutable($legacy['campaign']['deadlineISO'] . 'T12:00:00-03:00');
+foreach ([$deadline, $deadline->modify('+1 day')] as $instant) {
+    $reference = $legacyDomain->normalize($sample, $instant)['estimate'];
+    foreach (['secullum-offline', 'secullum-rh'] as $system) {
+        $secullum = $sample;
+        $secullum['configuration']['system'] = $system;
+        $result = $legacyDomain->normalize($secullum, $instant);
+        pricingCheck($result['configuration']['system'] === $system, 'O sistema escolhido deve ser preservado.');
+        pricingCheck($result['estimate'] === $reference, 'Secullum deve manter o mesmo total, Pix e parcelas de RHID durante e após a campanha.');
+    }
+}
+
 $input['pricingVersion'] = $changed->version;
 pricingCheck($domain->normalize($input)['estimate']['pricingVersion'] === $changed->version, 'A versão confirmada deve ser aceita no envio.');
 foreach ([$pricing->version, null, 123, str_repeat('x', 64)] as $staleVersion) {

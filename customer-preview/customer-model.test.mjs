@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {calculateCustomerQuote, paymentOptions, paymentDisplay, SYSTEMS, SCHEDULES, EMPLOYEES, CAMPAIGN} from './customer-model.mjs';
-import {PRICING, getQuote, withSecullumSurcharge, withCampaignDiscount} from '../dist/quote.mjs';
+import {getQuote, withCampaignDiscount} from '../dist/quote.mjs';
 
 const duringCampaign = new Date(CAMPAIGN.deadlineISO + 'T12:00:00-03:00');
 const deadlineEnd = new Date(CAMPAIGN.deadlineISO + 'T23:59:59.999-03:00');
@@ -9,26 +9,36 @@ const afterCampaign = new Date(deadlineEnd.getTime() + 1);
 const baseSelection = {system: 'rhid', schedules: SCHEDULES[3] ?? SCHEDULES[0], employees: EMPLOYEES[4] ?? EMPLOYEES[0]};
 const quote = (changes = {}, now = duringCampaign) => calculateCustomerQuote({...baseSelection, ...changes}, now);
 
-test('os quatro sistemas usam os nomes confirmados e os dois Secullum têm a mesma regra', () => {
+test('os quatro sistemas mantêm a identificação e o mesmo preço sem acréscimo de sistema', () => {
   assert.deepEqual(SYSTEMS.map(({name}) => name), ['Secullum Offline', 'Secullum RH', 'RHID', 'iPonto']);
-  const offline = quote({system: 'secullum-offline'});
-  assert.deepEqual(offline, quote({system: 'secullum-rh'}));
-  assert.equal(offline.totalBeforeSecullumCents, quote().totalBeforeSecullumCents);
-  assert.equal(offline.secullumSurchargeCents, Math.round(offline.totalBeforeSecullumCents * PRICING.secullumPercent / 100));
+  const baseCents = getQuote(baseSelection.schedules, baseSelection.employees).cents;
+  for (const {id} of SYSTEMS) {
+    const result = quote({system: id}, afterCampaign);
+    assert.equal(result.totalBeforeDiscountCents, baseCents);
+    assert.equal(result.cents, baseCents);
+    assert.equal('secullumSurchargeCents' in result, false);
+  }
 });
 
-test('RHID e iPonto têm o mesmo preço sem adicional do sistema', () => {
-  const rhid = quote();
-  assert.deepEqual(rhid, quote({system: 'iponto'}));
-  assert.equal(rhid.secullumSurchargeCents, 0);
-  assert.equal(rhid.totalBeforeDiscountCents, getQuote(baseSelection.schedules, baseSelection.employees).cents);
+test('Pix, boleto e cartão são iguais para todos os sistemas durante e após a campanha', () => {
+  for (const now of [duringCampaign, afterCampaign]) {
+    const configuration = {bankHours: true, workScale: true};
+    const expected = quote(configuration, now);
+    for (const {id} of SYSTEMS) {
+      const result = quote({...configuration, system: id}, now);
+      assert.deepEqual(paymentOptions(result.cents), paymentOptions(expected.cents));
+      assert.deepEqual(paymentDisplay(result.cents), paymentDisplay(expected.cents));
+    }
+  }
 });
 
 test('modelo do cliente aplica o motor sincronizado em todos os sistemas e adicionais', () => {
-  for (const system of SYSTEMS) for (const bankHours of [false, true]) for (const workScale of [false, true]) {
+  for (const bankHours of [false, true]) for (const workScale of [false, true]) {
     const configuration = getQuote(baseSelection.schedules, baseSelection.employees, bankHours, workScale);
-    const expected = withCampaignDiscount(withSecullumSurcharge(configuration, system.secullum), true, duringCampaign);
-    assert.deepEqual(quote({system: system.id, bankHours, workScale}), expected);
+    for (const now of [duringCampaign, afterCampaign]) {
+      const expected = withCampaignDiscount(configuration, true, now);
+      for (const {id} of SYSTEMS) assert.deepEqual(quote({system: id, bankHours, workScale}, now), expected);
+    }
   }
 });
 

@@ -5,7 +5,7 @@
     "perEmployeeCents": 220,
     "bankHoursPercent": 15,
     "workScalePercent": 10,
-    "secullumPercent": 10
+    "secullumPercent": 0
   },
   "campaign": {
     "discountPercent": 30,

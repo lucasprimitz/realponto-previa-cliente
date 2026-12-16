@@ -9,7 +9,7 @@ Com Node.js disponível, executar `node customer-preview/server.mjs` a partir da
 ## Funcionalidades
 
 - Formulário em quatro etapas: sistema, quantidades, rotina e proposta. A navegação pelas etapas já liberadas preserva o preenchimento e revalida os campos antes do envio.
-- Sistemas Secullum Offline, Secullum RH, RHID e iPonto. Os dois Secullum usam o adicional vigente sem detalhá-lo na interface do cliente.
+- Secullum Offline, Secullum RH, RHID e iPonto usam o mesmo cálculo de preço. O campo legado `secullumPercent` permanece zerado para compatibilidade com o catálogo.
 - Investimento exibido somente ao avançar da etapa 3 para a etapa 4. Resumo da configuração aberto por padrão e escopo do serviço visível.
 - Inativação dos horários antigos incluída para Secullum RH, RHID e iPonto; item oculto para Secullum Offline.
 - Os cards mostram Pix com 5% de desconto adicional, boleto em até 6 parcelas sob consulta e cartão de crédito em até 10 parcelas sem juros. Os valores ilustram o prazo máximo de cada opção e são arredondados somente para apresentação.

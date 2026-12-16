@@ -72,19 +72,14 @@ final class Domain {
         }
         return $clean;
     }
-    public function configurationEstimate(array $configuration, \DateTimeImmutable $now): array {
-        $systems = array_column($this->catalog['systems'], 'secullum', 'id');
-        return $this->quote($configuration, (bool)$systems[$configuration['system']], $now);
-    }
     private static function percent(int $cents, int $percent): int { return intdiv($cents * $percent + 50, 100); }
-    private function quote(array $configuration, bool $secullum, \DateTimeImmutable $now): array {
+    public function configurationEstimate(array $configuration, \DateTimeImmutable $now): array {
         $campaign = $this->catalog['campaign'];
         $base = ['status' => 'consultation', 'totalCents' => null, 'campaignDiscountApplied' => false, 'campaignDeadline' => $campaign['deadlineISO'], 'pricingVersion' => $this->pricingVersion];
         if ($configuration['schedules'] === 'consultar' || $configuration['employees'] === 'consultar') return $base;
         $p = $this->catalog['pricing'];
         $subtotal = $p['baseCents'] + $configuration['schedules'] * $p['perScheduleCents'] + $configuration['employees'] * $p['perEmployeeCents'];
         $total = $subtotal + ($configuration['bankHours'] ? self::percent($subtotal, $p['bankHoursPercent']) : 0) + ($configuration['workScale'] ? self::percent($subtotal, $p['workScalePercent']) : 0);
-        if ($secullum) $total += self::percent($total, $p['secullumPercent']);
         $active = $now->setTimezone(new \DateTimeZone($campaign['timeZone']))->format('Y-m-d') <= $campaign['deadlineISO'];
         $discount = $active ? self::percent($total, $campaign['discountPercent']) : 0;
         $final = $total - $discount;

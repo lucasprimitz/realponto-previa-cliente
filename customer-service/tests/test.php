@@ -116,6 +116,8 @@ $fixtures = json_decode(file_get_contents(__DIR__ . '/pricing-fixtures.json'), t
 foreach ($fixtures as $fixture) {
     $actual = $domain->normalize($fixture['input'], new DateTimeImmutable($fixture['now']))['estimate']; $expected = $fixture['expected'];
     check($actual['status'] === $expected['status'], 'Status divergente entre PHP e JS.');
+    check(($actual['totalBeforeDiscountCents'] ?? null) === ($expected['totalBeforeDiscountCents'] ?? null), 'Total com adicionais divergente entre PHP e JS.');
+    check(($actual['discountCents'] ?? null) === ($expected['discountCents'] ?? null), 'Desconto divergente entre PHP e JS.');
     check($actual['totalCents'] === ($expected['cents'] ?? null), 'Preço divergente entre PHP e JS.');
     check($actual['campaignDiscountApplied'] === ($expected['discountApplied'] ?? false), 'Campanha divergente entre PHP e JS.');
 }

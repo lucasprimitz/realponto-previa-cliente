@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {getQuote, SCHEDULES, EMPLOYEES, PRICING, CAMPAIGN, isCampaignActive, withCampaignDiscount, withSecullumSurcharge} from '../dist/quote.mjs';
+import {getQuote, SCHEDULES, EMPLOYEES, PRICING, CAMPAIGN, isCampaignActive, withCampaignDiscount} from '../dist/quote.mjs';
 
 // O catálogo é recebido da origem. Estes testes verificam seu contrato e as
 // invariantes de cálculo sem congelar os valores comerciais da última entrega.
@@ -12,7 +12,8 @@ const base = (schedules, employees) => PRICING.baseCents + schedules * PRICING.p
 
 test('catálogo sincronizado tem valores monetários e percentuais válidos', () => {
   for (const key of ['baseCents', 'perScheduleCents', 'perEmployeeCents']) assert.ok(Number.isSafeInteger(PRICING[key]) && PRICING[key] >= 0, key);
-  for (const rate of [PRICING.bankHoursPercent, PRICING.workScalePercent, PRICING.secullumPercent, CAMPAIGN.discountPercent]) assert.ok(Number.isInteger(rate) && rate >= 0 && rate <= 100);
+  for (const rate of [PRICING.bankHoursPercent, PRICING.workScalePercent, CAMPAIGN.discountPercent]) assert.ok(Number.isInteger(rate) && rate >= 0 && rate <= 100);
+  assert.equal(PRICING.secullumPercent, 0);
   assert.match(CAMPAIGN.deadlineISO, /^\d{4}-\d{2}-\d{2}$/);
   assert.equal(CAMPAIGN.deadlineLabel, CAMPAIGN.deadlineISO.split('-').reverse().join('/'));
   assert.equal(CAMPAIGN.timeZone, 'America/Sao_Paulo');
@@ -96,35 +97,26 @@ test('campanha não atribui preço a seleção incompleta ou consulta especial',
   for (const original of [getQuote('', ''), getQuote('consultar', EMPLOYEES[0], true, true)]) {
     for (const [now, active] of [[duringCampaign, true], [expiredCampaign, false]]) {
       assert.deepEqual(withCampaignDiscount(Object.freeze(original), true, now), {...original, campaignActive: active, discountApplied: false});
-      assert.deepEqual(withSecullumSurcharge(original, true), {...original, secullum: true});
     }
   }
 });
 
-test('desconto e adicional do sistema arredondam ao centavo sem mutar o original', () => {
+test('desconto da campanha arredonda ao centavo sem alterar o original', () => {
   for (const cents of [1, 99, 101, 104, 105, 109, 10001]) {
     const original = Object.freeze({status: 'priced', cents});
-    const withSystem = withSecullumSurcharge(original, true);
-    assert.equal(withSystem.totalBeforeSecullumCents, cents);
-    assert.equal(withSystem.secullumSurchargeCents, percent(cents, PRICING.secullumPercent));
-    assert.equal(withSystem.cents, cents + withSystem.secullumSurchargeCents);
     const result = withCampaignDiscount(original, true, duringCampaign);
     assert.equal(result.discountCents, percent(cents, CAMPAIGN.discountPercent));
     assert.equal(result.cents + result.discountCents, cents);
     assert.equal(original.cents, cents);
     assert.equal('discountCents' in original, false);
-    assert.equal('secullumSurchargeCents' in original, false);
-    assert.equal(withSecullumSurcharge(original, false).cents, cents);
   }
 });
 
-test('campanha incide depois de banco, escala e Secullum em todo o catálogo', () => {
+test('campanha incide depois de banco de horas e escala em todo o catálogo', () => {
   for (const schedules of SCHEDULES) for (const employees of EMPLOYEES) {
-    for (const bankHours of [false, true]) for (const workScale of [false, true]) for (const secullum of [false, true]) {
-      const baseQuote = getQuote(schedules, employees, bankHours, workScale);
-      const original = withSecullumSurcharge(baseQuote, secullum);
+    for (const bankHours of [false, true]) for (const workScale of [false, true]) {
+      const original = getQuote(schedules, employees, bankHours, workScale);
       const result = withCampaignDiscount(original, true, duringCampaign);
-      assert.equal(original.secullumSurchargeCents, secullum ? percent(baseQuote.cents, PRICING.secullumPercent) : 0);
       assert.equal(result.totalBeforeDiscountCents, original.cents);
       assert.equal(result.discountCents, percent(original.cents, CAMPAIGN.discountPercent));
       assert.equal(result.cents + result.discountCents, original.cents);

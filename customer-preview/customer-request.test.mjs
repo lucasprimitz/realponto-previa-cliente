@@ -179,9 +179,13 @@ test('consulta personalizada guarda as preferências sem inventar orçamento', (
   assert.equal(result.payment.method, 'boleto');
 });
 
-test('estimativa pública não inclui taxas internas e respeita o encerramento da campanha', () => {
-  const result = request({system: 'secullum-rh', bankHours: true, workScale: true}, expired);
-  assert.deepEqual(result.estimate, {status: 'priced', totalCents: calculateCustomerQuote({...input, system: 'secullum-rh', bankHours: true, workScale: true}, expired).cents, campaignDiscountApplied: false});
-  assert.deepEqual(Object.keys(result.estimate).sort(), ['campaignDiscountApplied', 'status', 'totalCents']);
-  assert.equal(JSON.stringify(result).includes('secullumSurcharge'), false);
+test('estimativa pública preserva o sistema Secullum sem taxa nem negociação interna após a campanha', () => {
+  const extras = {bankHours: true, workScale: true};
+  const reference = calculateCustomerQuote({...input, ...extras}, expired);
+  for (const system of ['secullum-rh', 'secullum-offline']) {
+    const result = request({system, ...extras}, expired);
+    assert.equal(result.configuration.system, system);
+    assert.deepEqual(result.estimate, {status: 'priced', totalCents: reference.cents, campaignDiscountApplied: false});
+    assert.equal(JSON.stringify(result).includes('secullumSurcharge'), false);
+  }
 });

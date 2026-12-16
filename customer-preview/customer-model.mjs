@@ -4,7 +4,6 @@ import {
   SCHEDULES,
   EMPLOYEES,
   getQuote,
-  withSecullumSurcharge,
   withCampaignDiscount,
 } from '../dist/quote.mjs';
 
@@ -41,8 +40,7 @@ export function calculateCustomerQuote({
   }
 
   const configuration = getQuote(schedules, employees, Boolean(bankHours), Boolean(workScale));
-  const total = withSecullumSurcharge(configuration, selectedSystem.secullum);
-  return withCampaignDiscount(total, true, now);
+  return withCampaignDiscount(configuration, true, now);
 }
 
 function splitInstallments(totalCents, quantity) {
